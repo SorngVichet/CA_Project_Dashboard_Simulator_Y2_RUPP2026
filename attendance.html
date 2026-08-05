@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RFID Attendance Dashboard — Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+    --bg:#f5f6fa; --surface:#ffffff; --border:#eaecf0;
+    --text:#1a1d29; --text-muted:#6b7280;
+    --primary:#4f46e5; --primary-dark:#4338ca; --primary-light:#eef2ff;
+    --success:#059669; --success-bg:#ecfdf5;
+    --danger:#dc2626; --danger-bg:#fef2f2;
+    --amber:#d97706; --amber-bg:#fffbeb;
+    --shadow: 0 1px 3px rgba(16,24,40,.06), 0 1px 2px rgba(16,24,40,.04);
+    --shadow-lg: 0 4px 16px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box;}
+body{
+    font-family:'Inter','Noto Sans Khmer',sans-serif;
+    background:var(--bg); margin:0; padding:32px 20px; color:var(--text);
+}
+.container{max-width:1100px; margin:0 auto;}
+
+.back-link{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--text-muted);
+    text-decoration:none;
+    margin-bottom:14px;
+}
+.back-link:hover{color:var(--text);}
+
+.header{display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; flex-wrap:wrap; gap:12px;}
+.header-title{display:flex; align-items:center; gap:12px;}
+.header-title .icon{
+    width:44px; height:44px; border-radius:12px; background:var(--primary);
+    display:flex; align-items:center; justify-content:center; font-size:22px;
+    box-shadow:var(--shadow-lg);
+}
+h1{font-size:20px; font-weight:700; margin:0; letter-spacing:-.01em;}
+.subtitle{font-size:13px; color:var(--text-muted); margin-top:2px;}
+.live-pill{
+    display:flex; align-items:center; gap:6px; background:var(--surface);
+    border:1px solid var(--border); padding:7px 14px; border-radius:999px;
+    font-size:12px; font-weight:600; color:var(--text-muted); box-shadow:var(--shadow); cursor:default;
+    font-family:inherit;
+}
+.dot{width:7px; height:7px; border-radius:50%; background:var(--success); animation:pulse 1.6s infinite;}
+@keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.3;}}
+
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin-bottom:24px;}
+.card{
+    background:var(--surface); border:1px solid var(--border); border-radius:16px;
+    padding:20px 22px; box-shadow:var(--shadow); display:flex; align-items:center; gap:16px;
+}
+.card .badge-icon{
+    width:46px; height:46px; border-radius:12px; display:flex; align-items:center;
+    justify-content:center; font-size:20px; flex-shrink:0;
+}
+.card.total .badge-icon{background:var(--primary-light); color:var(--primary);}
+.card.inside .badge-icon{background:var(--success-bg); color:var(--success);}
+.card.gate .badge-icon{background:var(--amber-bg); color:var(--amber);}
+.card h3{margin:0; color:var(--text-muted); font-size:12.5px; font-weight:600; text-transform:uppercase; letter-spacing:.04em;}
+.card .number{font-size:26px; font-weight:800; margin-top:4px; letter-spacing:-.02em;}
+.card .number.small{font-size:16px;}
+
+.scan-panel{
+    background:var(--surface); border:1px solid var(--border); border-radius:16px;
+    box-shadow:var(--shadow); padding:20px 22px; margin-bottom:24px;
+}
+.scan-panel h2{font-size:15px; font-weight:700; margin:0 0 4px;}
+.scan-panel .sub{font-size:12.5px; color:var(--text-muted); margin-bottom:16px;}
+.scan-grid{display:flex; flex-wrap:wrap; gap:10px;}
+.scan-btn{
+    display:flex; align-items:center; gap:8px;
+    background:var(--primary-light); color:var(--primary-dark);
+    border:1px solid transparent; border-radius:10px;
+    padding:11px 16px; font-size:13px; font-weight:700; cursor:pointer;
+    font-family:inherit; transition:background .15s, transform .1s;
+}
+.scan-btn:hover{background:#e0defd;}
+.scan-btn:active{transform:scale(.97);}
+.scan-btn.unknown{background:var(--danger-bg); color:var(--danger);}
+.scan-btn.unknown:hover{background:#fde2e2;}
+.scan-custom{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;}
+.scan-custom input{
+    flex:1; min-width:180px; border:1px solid var(--border); border-radius:10px;
+    padding:10px 12px; font-size:13px; font-family:inherit; background:var(--bg);
+}
+.scan-custom button{
+    border:none; background:var(--text); color:#fff; border-radius:10px;
+    padding:10px 18px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit;
+}
+
+.gate-visual{display:flex; align-items:center; gap:14px; margin-top:16px; padding-top:16px; border-top:1px dashed var(--border);}
+.gate-frame{
+    position:relative; width:64px; height:44px; border:2px solid var(--border);
+    border-radius:6px; background:var(--bg); flex-shrink:0; overflow:visible;
+}
+.gate-arm{
+    position:absolute; left:2px; top:50%; width:26px; height:4px; background:var(--amber);
+    border-radius:2px; transform-origin:left center; transform:translateY(-50%) rotate(0deg);
+    transition:transform 1.4s cubic-bezier(.4,0,.2,1);
+}
+.gate-arm.open{transform:translateY(-50%) rotate(-80deg);}
+.gate-status-text{font-size:13px; font-weight:600;}
+.gate-status-text .state{color:var(--text-muted); font-weight:500;}
+
+.table-wrap{background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); overflow:hidden;}
+.table-header{padding:18px 22px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;}
+.table-header h2{font-size:15px; font-weight:700; margin:0;}
+.table-header span{font-size:12.5px; color:var(--text-muted);}
+table{width:100%; border-collapse:collapse;}
+th{
+    background:var(--bg); color:var(--text-muted); font-weight:600; font-size:11.5px;
+    text-transform:uppercase; letter-spacing:.04em; text-align:left; padding:12px 18px; border-bottom:1px solid var(--border);
+}
+td{padding:14px 18px; font-size:13.5px; border-bottom:1px solid var(--border);}
+tr:last-child td{border-bottom:none;}
+tbody tr{transition:background .15s;}
+tbody tr:hover{background:#fafbff;}
+.uid{font-family:'SF Mono',Consolas,monospace; color:var(--text-muted); font-size:12.5px; background:var(--bg); padding:3px 8px; border-radius:6px;}
+.name-cell{font-weight:600;}
+.time-in{color:var(--success); font-weight:600;}
+.time-out{color:var(--danger); font-weight:600;}
+.badge{padding:5px 12px; border-radius:999px; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:5px;}
+.badge-in{background:var(--success-bg); color:var(--success);}
+.badge-out{background:var(--danger-bg); color:var(--danger);}
+.empty{text-align:center; padding:48px 20px; color:var(--text-muted); font-size:13.5px;}
+
+.actions{display:flex; gap:6px;}
+.btn-icon{
+    border:1px solid var(--border); background:var(--surface); border-radius:8px;
+    width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:14px; transition:background .15s, border-color .15s;
+}
+.btn-view:hover{background:var(--primary-light); border-color:var(--primary);}
+.btn-delete:hover{background:var(--danger-bg); border-color:var(--danger);}
+
+.modal-overlay{
+    display:none; position:fixed; inset:0; background:rgba(17,20,30,.5);
+    align-items:center; justify-content:center; z-index:999; padding:20px;
+}
+.modal-overlay.open{display:flex;}
+.modal{
+    background:var(--surface); border-radius:16px; max-width:420px; width:100%;
+    box-shadow:0 20px 50px rgba(16,24,40,.25); overflow:hidden;
+}
+.modal-head{padding:18px 22px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;}
+.modal-head h3{margin:0; font-size:15px; font-weight:700;}
+.modal-close{border:none; background:none; font-size:20px; cursor:pointer; color:var(--text-muted); line-height:1;}
+.modal-body{padding:20px 22px; display:flex; flex-direction:column; gap:14px;}
+.detail-row{display:flex; justify-content:space-between; align-items:center; font-size:13.5px;}
+.detail-row .label{color:var(--text-muted); font-weight:600;}
+.detail-row .value{font-weight:600; text-align:right;}
+
+@media(max-width:640px){
+    table, thead, tbody, th, td, tr{display:block;}
+    thead{display:none;}
+    tr{border-bottom:1px solid var(--border); padding:12px 18px;}
+    td{border:none; padding:4px 0; display:flex; justify-content:space-between; font-size:13px;}
+    td::before{content:attr(data-label); font-weight:600; color:var(--text-muted); margin-right:12px;}
+    .actions{justify-content:flex-end;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+    <a class="back-link" href="index.html">&larr; Home</a>
+
+    <div class="header">
+        <div class="header-title">
+            <div class="icon">🚪</div>
+            <div><h1>RFID Attendance &amp; Gate Control</h1>
+            <div class="subtitle">ប្រព័ន្ធតាមដានវត្តមានតាមកាត RFID &middot; Software Simulator, no reader needed</div></div>
+        </div>
+        <button class="live-pill"><span class="dot"></span>Live &middot; simulated feed</button>
+    </div>
+
+    <div class="stats">
+        <div class="card total"><div class="badge-icon">📋</div><div><h3>ការស្កេនសរុប</h3><div class="number" id="statTotal">0</div></div></div>
+        <div class="card inside"><div class="badge-icon">✅</div><div><h3>កំពុងនៅក្នុង (IN)</h3><div class="number" id="statInside">0</div></div></div>
+        <div class="card gate"><div class="badge-icon">🚧</div><div><h3>Gate</h3><div class="number small" id="statGate">Closed</div></div></div>
+    </div>
+
+    <div class="scan-panel">
+        <h2>Simulate a card scan</h2>
+        <div class="sub">No physical MFRC522 reader here — tap a registered card, or try an unknown one, to fire the same check-in / check-out logic the firmware runs.</div>
+        <div class="scan-grid" id="scanGrid"></div>
+        <div class="scan-custom">
+            <input type="text" id="customUid" placeholder="Custom UID, e.g. AA11BB22" maxlength="16">
+            <button onclick="scanCustom()">Scan UID</button>
+        </div>
+        <div class="gate-visual">
+            <div class="gate-frame"><div class="gate-arm" id="gateArm"></div></div>
+            <div class="gate-status-text">Servo gate &middot; <span class="state" id="gateStateText">closed</span></div>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <div class="table-header"><h2>កំណត់ត្រាវត្តមាន</h2><span id="recordCountLabel">0 records</span></div>
+        <div id="tableArea"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="detailModal">
+    <div class="modal">
+        <div class="modal-head"><h3>ព័ត៌មានលម្អិត</h3><button class="modal-close" onclick="closeDetail()">&times;</button></div>
+        <div class="modal-body" id="modalBody"></div>
+    </div>
+</div>
+
+<script>
+// Mirrors the registeredUsers[] table from the firmware
+const registeredUsers = [
+    { cardID: "5DE7C906", userName: "Chum Menghoung" },
+    { cardID: "3554C906", userName: "Eang Sovanratha" },
+    { cardID: "09C4C806", userName: "Vichet" }
+];
+
+let records = [];
+let recordCount = 0;
+let nextRecordId = 1;
+let gateBusy = false;
+
+function cleanUID(uid){
+    return uid.replace(/\s/g, "").toUpperCase();
+}
+
+function getUserName(scannedID){
+    const cleaned = cleanUID(scannedID);
+    const match = registeredUsers.find(u => cleanUID(u.cardID) === cleaned);
+    return match ? match.userName : "មិនស្គាល់ (Unregistered)";
+}
+
+function findActiveIndex(cardID){
+    const cleaned = cleanUID(cardID);
+    for (let i = 0; i < records.length; i++){
+        if (cleanUID(records[i].cardID) === cleaned && records[i].isCheckedIn) return i;
+    }
+    return -1;
+}
+
+function findIndexById(id){
+    return records.findIndex(r => r.id === id);
+}
+
+function pad(n){ return n < 10 ? "0" + n : "" + n; }
+
+function nowDateStr(){
+    const d = new Date();
+    return d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear();
+}
+function nowTimeStr(){
+    const d = new Date();
+    return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+
+function openGate(){
+    if (gateBusy) return;
+    gateBusy = true;
+    const arm = document.getElementById("gateArm");
+    const stateText = document.getElementById("gateStateText");
+    const statChip = document.getElementById("statGate");
+
+    arm.classList.add("open");
+    stateText.textContent = "opening…";
+    statChip.textContent = "Open";
+
+    setTimeout(() => {
+        stateText.textContent = "open";
+    }, 1400);
+
+    setTimeout(() => {
+        arm.classList.remove("open");
+        stateText.textContent = "closing…";
+    }, 3000);
+
+    setTimeout(() => {
+        stateText.textContent = "closed";
+        statChip.textContent = "Closed";
+        gateBusy = false;
+    }, 4400);
+}
+
+function scan(cardIDRaw){
+    const cardID = cleanUID(cardIDRaw);
+    if (!cardID) return;
+    const name = getUserName(cardID);
+    const existingIndex = findActiveIndex(cardID);
+
+    if (existingIndex !== -1){
+        records[existingIndex].checkOutTime = nowTimeStr();
+        records[existingIndex].isCheckedIn = false;
+    } else {
+        records.push({
+            id: nextRecordId++,
+            cardID: cardID,
+            name: name,
+            dateStr: nowDateStr(),
+            checkInTime: nowTimeStr(),
+            checkOutTime: "",
+            isCheckedIn: true
+        });
+    }
+    recordCount = records.length;
+    openGate();
+    render();
+}
+
+function scanCustom(){
+    const input = document.getElementById("customUid");
+    if (!input.value.trim()) return;
+    scan(input.value.trim());
+    input.value = "";
+}
+
+function deleteRecordById(id){
+    const idx = findIndexById(id);
+    if (idx === -1) return false;
+    records.splice(idx, 1);
+    recordCount = records.length;
+    return true;
+}
+
+function confirmDelete(id){
+    if (confirm("លុបកំណត់ត្រានេះមែនទេ? / Delete this record?")){
+        deleteRecordById(id);
+        render();
+    }
+}
+
+function showDetail(id){
+    const r = records.find(x => x.id === id);
+    if (!r) return;
+    const statusBadge = r.isCheckedIn
+        ? "<span class='badge badge-in'>&#9679; IN</span>"
+        : "<span class='badge badge-out'>&#9679; OUT</span>";
+    document.getElementById("modalBody").innerHTML =
+        "<div class='detail-row'><span class='label'>ឈ្មោះ</span><span class='value'>" + r.name + "</span></div>" +
+        "<div class='detail-row'><span class='label'>UID</span><span class='value uid'>" + r.cardID + "</span></div>" +
+        "<div class='detail-row'><span class='label'>កាលបរិច្ឆេទ</span><span class='value'>" + r.dateStr + "</span></div>" +
+        "<div class='detail-row'><span class='label'>ម៉ោងចូល</span><span class='value'>" + r.checkInTime + "</span></div>" +
+        "<div class='detail-row'><span class='label'>ម៉ោងចេញ</span><span class='value'>" + (r.checkOutTime || "--:--:--") + "</span></div>" +
+        "<div class='detail-row'><span class='label'>ស្ថានភាព</span><span class='value'>" + statusBadge + "</span></div>";
+    document.getElementById("detailModal").classList.add("open");
+}
+function closeDetail(){
+    document.getElementById("detailModal").classList.remove("open");
+}
+document.getElementById("detailModal").addEventListener("click", function(e){
+    if (e.target === this) closeDetail();
+});
+
+function renderScanButtons(){
+    const grid = document.getElementById("scanGrid");
+    grid.innerHTML = "";
+    registeredUsers.forEach(u => {
+        const btn = document.createElement("button");
+        btn.className = "scan-btn";
+        btn.innerHTML = "💳 " + u.userName;
+        btn.onclick = () => scan(u.cardID);
+        grid.appendChild(btn);
+    });
+    const unknownBtn = document.createElement("button");
+    unknownBtn.className = "scan-btn unknown";
+    unknownBtn.innerHTML = "❓ Unknown Card";
+    unknownBtn.onclick = () => scan(Math.random().toString(16).slice(2, 10).toUpperCase());
+    grid.appendChild(unknownBtn);
+}
+
+function render(){
+    let totalInside = records.filter(r => r.isCheckedIn).length;
+    document.getElementById("statTotal").textContent = recordCount;
+    document.getElementById("statInside").textContent = totalInside;
+    document.getElementById("recordCountLabel").textContent = recordCount + " records";
+
+    const tableArea = document.getElementById("tableArea");
+
+    if (recordCount === 0){
+        tableArea.innerHTML = "<div class='empty'>មិនទាន់មានទិន្នន័យនៅឡើយទេ — សូមស្កេនកាតដើម្បីចាប់ផ្តើម</div>";
+        return;
+    }
+
+    let html = "<table><thead><tr>";
+    html += "<th>ល.រ</th><th>ឈ្មោះម្ចាស់កាត</th><th>កូដ UID</th><th>កាលបរិច្ឆេទ</th><th>ចូល</th><th>ចេញ</th><th>ស្ថានភាព</th><th>Actions</th>";
+    html += "</tr></thead><tbody>";
+
+    for (let i = records.length - 1; i >= 0; i--){
+        const r = records[i];
+        html += "<tr>";
+        html += "<td data-label='ល.រ'>" + (i + 1) + "</td>";
+        html += "<td data-label='ឈ្មោះ' class='name-cell'>" + r.name + "</td>";
+        html += "<td data-label='UID'><span class='uid'>" + r.cardID + "</span></td>";
+        html += "<td data-label='កាលបរិច្ឆេទ'>" + r.dateStr + "</td>";
+        html += "<td data-label='ចូល' class='time-in'>" + r.checkInTime + "</td>";
+        html += "<td data-label='ចេញ' class='time-out'>" + (r.checkOutTime || "--:--:--") + "</td>";
+        html += r.isCheckedIn
+            ? "<td data-label='ស្ថានភាព'><span class='badge badge-in'>&#9679; IN</span></td>"
+            : "<td data-label='ស្ថានភាព'><span class='badge badge-out'>&#9679; OUT</span></td>";
+        html += "<td data-label='Actions'><div class='actions'>";
+        html += "<button class='btn-icon btn-view' onclick='showDetail(" + r.id + ")' title='View'>👁</button>";
+        html += "<button class='btn-icon btn-delete' onclick='confirmDelete(" + r.id + ")' title='Delete'>🗑</button>";
+        html += "</div></td>";
+        html += "</tr>";
+    }
+    html += "</tbody></table>";
+    tableArea.innerHTML = html;
+}
+
+renderScanButtons();
+render();
+</script>
+</body>
+</html>

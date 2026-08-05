@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Soldier Status — Web Simulator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --panel: #10151d;
+      --panel-border: #1e2733;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --blue: #60a5fa;
+      --red: #f87171;
+      --text-dim: #64748b;
+      --text: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: radial-gradient(circle at top left, #101825 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: 'Consolas', 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    /* OVERLAY STROBE LAYER (Sits above background, keeps UI crisp) */
+    #alert-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      border: 6px solid transparent;
+      box-shadow: inset 0 0 0 rgba(248, 113, 113, 0);
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+    }
+    body.emergency-active #alert-overlay {
+      opacity: 1;
+      border-color: rgba(248, 113, 113, 0.8);
+      animation: overlayStrobe 0.25s infinite alternate;
+    }
+    @keyframes overlayStrobe {
+      0% {
+        background-color: rgba(248, 113, 113, 0.05);
+        box-shadow: inset 0 0 50px rgba(248, 113, 113, 0.3);
+      }
+      100% {
+        background-color: rgba(248, 113, 113, 0.25);
+        box-shadow: inset 0 0 100px rgba(248, 113, 113, 0.6);
+      }
+    }
+
+    .container { width: 100%; max-width: 500px; z-index: 2; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+    .header h1 {
+      font-size: 1.2rem;
+      letter-spacing: 1px;
+      color: var(--emerald);
+      margin: 0;
+      text-shadow: 0 0 12px rgba(52, 211, 153, 0.35);
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-decoration: none;
+      color: var(--blue);
+      background: rgba(96, 165, 250, 0.1);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .back-btn:hover {
+      background: rgba(96, 165, 250, 0.2);
+      border-color: rgba(96, 165, 250, 0.5);
+    }
+    .live {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%   { opacity: 1; transform: scale(1); }
+      50%  { opacity: 0.4; transform: scale(0.75); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+    }
+    .card h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin: 0 0 14px 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--panel-border);
+      color: var(--blue);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      font-size: 0.95rem;
+    }
+    .row .label { color: var(--text-dim); }
+    .row .value { font-weight: 600; font-size: 1.1rem; }
+    .badge {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: 0.80rem;
+      font-weight: 600;
+      background: rgba(96, 165, 250, 0.12);
+      color: var(--blue);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+    }
+    .badge.alert, .value.alert {
+      background: rgba(248, 113, 113, 0.12);
+      color: var(--red);
+      border-color: rgba(248, 113, 113, 0.45);
+      text-shadow: 0 0 8px rgba(248,113,113,0.5);
+    }
+    .footer { text-align: center; font-size: 0.7rem; color: var(--text-dim); }
+
+    /* --- Simulator control additions (same visual language as the cards above) --- */
+    .sim-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      gap: 12px;
+    }
+    .sim-row .label { color: var(--text-dim); font-size: 0.95rem; }
+    .sim-btn {
+      appearance: none;
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      background: rgba(96, 165, 250, 0.1);
+      color: var(--blue);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sim-btn:hover { background: rgba(96, 165, 250, 0.2); border-color: rgba(96, 165, 250, 0.55); }
+    .sim-btn:active { transform: scale(0.96); }
+    .sim-btn.danger {
+      color: var(--red);
+      background: rgba(248, 113, 113, 0.1);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+    .sim-btn.danger:hover { background: rgba(248, 113, 113, 0.2); border-color: rgba(248, 113, 113, 0.55); }
+    .sim-btn.warn {
+      color: var(--amber);
+      background: rgba(251, 191, 36, 0.1);
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+    .sim-btn.warn:hover { background: rgba(251, 191, 36, 0.2); border-color: rgba(251, 191, 36, 0.55); }
+    .sim-btn.neutral {
+      color: var(--text-dim);
+      background: rgba(100, 116, 139, 0.1);
+      border-color: rgba(100, 116, 139, 0.35);
+    }
+    .sim-btn.neutral:hover { background: rgba(100, 116, 139, 0.2); }
+
+    .toggle-switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(100, 116, 139, 0.3);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      transition: 0.2s ease;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 3px; top: 2px;
+      background: var(--text-dim);
+      border-radius: 50%;
+      transition: 0.2s ease;
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: rgba(52, 211, 153, 0.25);
+      border-color: rgba(52, 211, 153, 0.5);
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(18px);
+      background: var(--emerald);
+      box-shadow: 0 0 6px var(--emerald);
+    }
+
+    .slider-row { padding: 10px 0; }
+    .slider-row .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+    }
+    .slider-row .slider-head .label { color: var(--text-dim); }
+    .slider-row .slider-head .val { color: var(--text); font-weight: 600; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      background: transparent;
+    }
+    .sim-note {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="alert-overlay"></div>
+
+  <div class="container">
+    <div class="header">
+      <h1>SOLDIER STATUS</h1>
+      <div class="header-right">
+        <a href="index.html" class="back-btn">&larr; DASHBOARD</a>
+        <div class="live"><span class="dot"></span>LIVE</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Biometric Status</h2>
+      <div class="row">
+        <span class="label">Heart Rate (BPM)</span>
+        <span id="hr" class="value">-- BPM</span>
+      </div>
+      <div class="row">
+        <span class="label">Blood Oxygen (SpO2)</span>
+        <span id="spo2" class="value">-- %</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tactical Safety</h2>
+      <div class="row">
+        <span class="label">Fall Detection</span>
+        <span id="fall" class="badge">--</span>
+      </div>
+      <div class="row">
+        <span class="label">SOS Emergency</span>
+        <span id="sos" class="badge">--</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Simulator Controls</h2>
+
+      <div class="sim-row">
+        <span class="label">Auto-generate vitals</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="autoToggle" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <div class="slider-row" id="hrSliderRow" style="display:none;">
+        <div class="slider-head"><span class="label">Heart Rate</span><span class="val" id="hrSliderVal">75 BPM</span></div>
+        <input type="range" id="hrSlider" min="30" max="180" value="75">
+      </div>
+      <div class="slider-row" id="spo2SliderRow" style="display:none;">
+        <div class="slider-head"><span class="label">Blood Oxygen</span><span class="val" id="spo2SliderVal">98 %</span></div>
+        <input type="range" id="spo2Slider" min="70" max="100" value="98">
+      </div>
+
+      <div class="sim-row" style="padding-top: 14px; border-top: 1px solid var(--panel-border); margin-top: 6px;">
+        <span class="label">Manual triggers</span>
+      </div>
+      <div class="sim-row">
+        <button class="sim-btn danger" id="sosBtn">Push SOS Button</button>
+        <button class="sim-btn warn" id="fallBtn">Simulate Fall</button>
+      </div>
+      <div class="sim-note">SOS latches ACTIVE EMERGENCY for 5s, matching the original push-button hold time. Fall trigger mimics an accelerometer spike and clears after ~3s, same as the on-device threshold logic.</div>
+
+      <div class="sim-row" style="padding-top: 14px; border-top: 1px solid var(--panel-border); margin-top: 6px;">
+        <button class="sim-btn neutral" id="resetBtn" style="width:100%;">Reset Simulator</button>
+      </div>
+    </div>
+
+    <div class="footer">SMART PATROL NETWORK &middot; NODE 2 SIMULATOR &middot; NO HARDWARE CONNECTED</div>
+  </div>
+
+<script>
+  let audioCtx = null;
+
+  function playBeep() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    let osc = audioCtx.createOscillator();
+    let gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(950, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.1);
+  }
+
+  // --- Simulated telemetry state (replaces the /data fetch from the ESP8266) ---
+  const SOS_DURATION = 5000;   // ms, mirrors SOS_DURATION on the device
+  const FALL_DURATION = 3000;  // ms, how long a simulated fall event stays active
+
+  let state = {
+    hr: 75,
+    spo2: 98,
+    fall: 'NORMAL',
+    sos: 'INACTIVE'
+  };
+
+  let autoMode = true;
+  let sosTriggerTime = 0;
+  let fallTriggerTime = 0;
+
+  const hrEl = document.getElementById('hr');
+  const spo2El = document.getElementById('spo2');
+  const fallEl = document.getElementById('fall');
+  const sosEl = document.getElementById('sos');
+
+  const autoToggle = document.getElementById('autoToggle');
+  const hrSliderRow = document.getElementById('hrSliderRow');
+  const spo2SliderRow = document.getElementById('spo2SliderRow');
+  const hrSlider = document.getElementById('hrSlider');
+  const spo2Slider = document.getElementById('spo2Slider');
+  const hrSliderVal = document.getElementById('hrSliderVal');
+  const spo2SliderVal = document.getElementById('spo2SliderVal');
+
+  autoToggle.addEventListener('change', () => {
+    autoMode = autoToggle.checked;
+    hrSliderRow.style.display = autoMode ? 'none' : 'block';
+    spo2SliderRow.style.display = autoMode ? 'none' : 'block';
+  });
+
+  hrSlider.addEventListener('input', () => {
+    state.hr = parseInt(hrSlider.value, 10);
+    hrSliderVal.textContent = state.hr + ' BPM';
+  });
+  spo2Slider.addEventListener('input', () => {
+    state.spo2 = parseInt(spo2Slider.value, 10);
+    spo2SliderVal.textContent = state.spo2 + ' %';
+  });
+
+  document.getElementById('sosBtn').addEventListener('click', () => {
+    sosTriggerTime = Date.now();
+  });
+
+  document.getElementById('fallBtn').addEventListener('click', () => {
+    fallTriggerTime = Date.now();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    state.hr = 75;
+    state.spo2 = 98;
+    sosTriggerTime = 0;
+    fallTriggerTime = 0;
+    hrSlider.value = 75;
+    spo2Slider.value = 98;
+    hrSliderVal.textContent = '75 BPM';
+    spo2SliderVal.textContent = '98 %';
+  });
+
+  function tick() {
+    // Heart rate / SpO2: random-walk when in auto mode, otherwise driven by the sliders
+    if (autoMode) {
+      state.hr += Math.round((Math.random() - 0.5) * 6);
+      state.hr = Math.max(55, Math.min(115, state.hr));
+
+      state.spo2 += Math.round((Math.random() - 0.5) * 2);
+      state.spo2 = Math.max(94, Math.min(100, state.spo2));
+    }
+
+    // Fall detection window
+    state.fall = (fallTriggerTime && Date.now() - fallTriggerTime < FALL_DURATION)
+      ? 'FALL DETECTED!'
+      : 'NORMAL';
+
+    // SOS latch window, same duration as the physical button hold on the device
+    state.sos = (sosTriggerTime && Date.now() - sosTriggerTime < SOS_DURATION)
+      ? 'ACTIVE EMERGENCY'
+      : 'INACTIVE';
+
+    render(state);
+  }
+
+  function render(data) {
+    hrEl.innerText = data.hr + ' BPM';
+    spo2El.innerText = data.spo2 + ' %';
+
+    fallEl.innerText = data.fall;
+    fallEl.classList.toggle('alert', data.fall === 'FALL DETECTED!');
+
+    sosEl.innerText = data.sos;
+    sosEl.classList.toggle('alert', data.sos === 'ACTIVE EMERGENCY');
+
+    if (data.fall === 'FALL DETECTED!' || data.sos === 'ACTIVE EMERGENCY') {
+      document.body.classList.add('emergency-active');
+      playBeep();
+    } else {
+      document.body.classList.remove('emergency-active');
+    }
+  }
+
+  setInterval(tick, 1000);
+  tick();
+</script>
+</body>
+</html>

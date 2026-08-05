@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Radar System — Simulator</title>
+  <style>
+    :root {
+      --green: #35ff58;
+      --green-text: #70ff7b;
+      --red: #ff382e;
+      --orange: #ff9348;
+      --background: #010503;
+      --panel: rgba(0, 28, 9, 0.92);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--green-text);
+      background: radial-gradient(circle at center, #073015 0%, #021008 48%, #010302 100%);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .dashboard {
+      width: min(1200px, 100%);
+      margin: auto;
+      padding: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 4vw, 34px);
+      font-weight: normal;
+      letter-spacing: 2px;
+    }
+
+    h1 .sub {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: rgba(112, 255, 123, 0.55);
+      margin-top: 3px;
+    }
+
+    .connection {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .connection-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 12px var(--red);
+    }
+
+    .connection-dot.connected {
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+    }
+
+    .radar-wrapper {
+      width: 100%;
+      height: min(72vh, 720px);
+      min-height: 390px;
+      overflow: hidden;
+      border: 1px solid rgba(53, 255, 88, 0.25);
+      background: rgba(0, 8, 3, 0.8);
+      box-shadow: inset 0 0 80px rgba(0, 255, 70, 0.08), 0 0 25px rgba(0, 255, 70, 0.05);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .information {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .card {
+      min-height: 80px;
+      padding: 12px 15px;
+      border: 1px solid rgba(53, 255, 88, 0.25);
+      background: var(--panel);
+    }
+
+    .card-title {
+      margin-bottom: 7px;
+      color: rgba(112, 255, 123, 0.63);
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+    }
+
+    .card-value {
+      font-size: clamp(17px, 2.5vw, 24px);
+    }
+
+    .detected {
+      color: var(--red);
+      text-shadow: 0 0 10px rgba(255, 56, 46, 0.75);
+    }
+
+    .home-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      color: var(--green-text);
+      background: rgba(0, 28, 9, 0.8);
+      border: 1px solid rgba(53, 255, 88, 0.5);
+      border-radius: 4px;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 10px rgba(53, 255, 88, 0.15);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .home-btn:hover {
+      background: var(--green);
+      color: #010503;
+      box-shadow: 0 0 15px rgba(53, 255, 88, 0.6);
+    }
+
+    @media (max-width: 720px) {
+      .dashboard { padding: 9px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .radar-wrapper { height: 62vh; min-height: 350px; }
+      .information { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="dashboard">
+    <header>
+      <h1>RADAR SYSTEM<span class="sub">SOFTWARE SIMULATOR &middot; NO HARDWARE REQUIRED</span></h1>
+      <div style="display: flex; align-items: center; gap: 15px;">
+        <a href="index.html" class="home-btn">&#8962; Back Home</a>
+        <button id="resetBtn" class="home-btn">&#8635; Reset Sweep</button>
+        <div class="connection">
+          <span id="connectionDot" class="connection-dot"></span>
+          <span id="connectionText">Connecting</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="radar-wrapper">
+      <canvas id="radarCanvas"></canvas>
+    </section>
+
+    <section class="information">
+      <article class="card">
+        <div class="card-title">Angle</div>
+        <div class="card-value" id="angleValue">0°</div>
+      </article>
+
+      <article class="card">
+        <div class="card-title">Distance</div>
+        <div class="card-value" id="distanceValue">0.0 cm</div>
+      </article>
+
+      <article class="card">
+        <div class="card-title">Status</div>
+        <div class="card-value" id="statusValue">No echo</div>
+      </article>
+
+      <article class="card">
+        <div class="card-title">Detection range</div>
+        <div class="card-value">2 to 100 cm</div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const MAX_DISTANCE = 100;
+    const DETECTION_LIFETIME = 2500;
+    const TRAIL_LENGTH = 30;
+
+    const canvas = document.getElementById("radarCanvas");
+    const context = canvas.getContext("2d");
+
+    const angleValue = document.getElementById("angleValue");
+    const distanceValue = document.getElementById("distanceValue");
+    const statusValue = document.getElementById("statusValue");
+    const connectionDot = document.getElementById("connectionDot");
+    const connectionText = document.getElementById("connectionText");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let currentAngle = 0;
+    let currentDistance = 0;
+
+    const detectedDistance = new Array(361).fill(0);
+    const detectedTime = new Array(361).fill(0);
+    const sweepHistory = new Array(TRAIL_LENGTH).fill(0);
+
+    // ---------------------------------------------------------
+    // Simulated sensor sweep — stands in for the ESP8266 +
+    // stepper + HC-SR04 hardware. Drives the exact same
+    // processRadarData() the real WebSocket feed used to call,
+    // so all the rendering logic below is untouched.
+    // ---------------------------------------------------------
+    const DEGREES_PER_READING = 4;
+    const STEP_INTERVAL_MS = 25;
+
+    let simAngle = 0;
+    let simDirection = 1;
+    let simObjects = [];
+    let simTimer = null;
+
+    function randomBetween(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function angularDistance(a, b) {
+      const diff = Math.abs(a - b) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    }
+
+    function generateObjects() {
+      const count = 3 + Math.floor(Math.random() * 3); // 3-5 objects
+      const objects = [];
+      for (let i = 0; i < count; i++) {
+        objects.push({
+          angle: Math.floor(randomBetween(0, 360)),
+          distance: randomBetween(10, 92),
+          width: randomBetween(2, 5) // angular half-width of the "object"
+        });
+      }
+      return objects;
+    }
+
+    function simulationTick() {
+      simAngle += simDirection * DEGREES_PER_READING;
+
+      if (simAngle >= 360) {
+        simAngle = 360;
+        simDirection = -1;
+      } else if (simAngle <= 0) {
+        simAngle = 0;
+        simDirection = 1;
+      }
+
+      let distance = 0;
+      for (const obj of simObjects) {
+        if (angularDistance(simAngle, obj.angle) <= obj.width) {
+          distance = Math.max(2, obj.distance + randomBetween(-0.6, 0.6));
+          break;
+        }
+      }
+
+      processRadarData(Math.round(simAngle) + "," + distance.toFixed(1));
+    }
+
+    function startSimulation() {
+      connectionDot.classList.add("connected");
+      connectionText.textContent = "Simulated feed";
+      if (simTimer) clearInterval(simTimer);
+      simTimer = setInterval(simulationTick, STEP_INTERVAL_MS);
+    }
+
+    function resetSimulation() {
+      simAngle = 0;
+      simDirection = 1;
+      simObjects = generateObjects();
+      detectedDistance.fill(0);
+      detectedTime.fill(0);
+      sweepHistory.fill(0);
+    }
+
+    resetBtn.addEventListener("click", resetSimulation);
+
+    function processRadarData(message) {
+      const values = message.trim().split(",");
+      if (values.length !== 2) return;
+
+      const angle = Number(values[0]);
+      const distance = Number(values[1]);
+
+      if (!Number.isFinite(angle) || !Number.isFinite(distance)) return;
+      if (angle < 0 || angle > 360) return;
+      if (distance < 0 || distance > 400) return;
+
+      currentAngle = Math.round(angle);
+      currentDistance = distance;
+
+      updateSweepHistory(currentAngle);
+
+      if (distance >= 2 && distance <= MAX_DISTANCE) {
+        detectedDistance[currentAngle] = distance;
+        detectedTime[currentAngle] = performance.now();
+      }
+
+      updateInformation();
+    }
+
+    function updateSweepHistory(angle) {
+      for (let index = sweepHistory.length - 1; index > 0; index--) {
+        sweepHistory[index] = sweepHistory[index - 1];
+      }
+      sweepHistory[0] = angle;
+    }
+
+    function updateInformation() {
+      angleValue.textContent = currentAngle + "°";
+      distanceValue.textContent = currentDistance.toFixed(1) + " cm";
+
+      statusValue.classList.remove("detected");
+
+      if (currentDistance === 0) {
+        statusValue.textContent = "No echo";
+      } else if (currentDistance > MAX_DISTANCE) {
+        statusValue.textContent = "Outside display range";
+      } else if (currentDistance < 2) {
+        statusValue.textContent = "Below minimum range";
+      } else {
+        statusValue.textContent = "OBJECT DETECTED";
+        statusValue.classList.add("detected");
+      }
+    }
+
+    function resizeCanvas() {
+      const bounds = canvas.getBoundingClientRect();
+      const pixelRatio = window.devicePixelRatio || 1;
+
+      canvas.width = Math.floor(bounds.width * pixelRatio);
+      canvas.height = Math.floor(bounds.height * pixelRatio);
+
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    }
+
+    function angleToRadians(angle) {
+      return (angle - 90) * Math.PI / 180;
+    }
+
+    function getGeometry() {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const radius = Math.min(width, height) * 0.39;
+
+      return {
+        width: width,
+        height: height,
+        centerX: width / 2,
+        centerY: height / 2,
+        radius: radius
+      };
+    }
+
+    function drawBackground(geometry) {
+      const gradient = context.createRadialGradient(
+        geometry.centerX, geometry.centerY, 0,
+        geometry.centerX, geometry.centerY, geometry.radius
+      );
+
+      gradient.addColorStop(0, "rgba(0,255,70,0.18)");
+      gradient.addColorStop(0.55, "rgba(0,110,35,0.10)");
+      gradient.addColorStop(1, "rgba(0,30,10,0.02)");
+
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.arc(geometry.centerX, geometry.centerY, geometry.radius, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    function drawGrid(geometry) {
+      context.save();
+      context.translate(geometry.centerX, geometry.centerY);
+
+      context.strokeStyle = "#35ff58";
+      context.fillStyle = "#70ff7b";
+      context.lineWidth = 1.6;
+
+      for (let ring = 1; ring <= 4; ring++) {
+        const radius = geometry.radius * ring / 4;
+        context.beginPath();
+        context.arc(0, 0, radius, 0, Math.PI * 2);
+        context.stroke();
+      }
+
+      for (let degrees = 0; degrees < 360; degrees += 30) {
+        const angle = angleToRadians(degrees);
+
+        context.beginPath();
+        context.moveTo(0, 0);
+        context.lineTo(
+          geometry.radius * Math.cos(angle),
+          geometry.radius * Math.sin(angle)
+        );
+        context.stroke();
+      }
+
+      drawAngleLabels(geometry.radius);
+      drawDistanceLabels(geometry.radius);
+
+      context.restore();
+    }
+
+    function drawAngleLabels(radius) {
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = Math.max(11, radius * 0.042) + "px Arial";
+
+      const labelRadius = radius + 24;
+
+      for (let degrees = 0; degrees < 360; degrees += 30) {
+        const angle = angleToRadians(degrees);
+        context.fillText(
+          degrees + "°",
+          labelRadius * Math.cos(angle),
+          labelRadius * Math.sin(angle)
+        );
+      }
+    }
+
+    function drawDistanceLabels(radius) {
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.font = Math.max(10, radius * 0.036) + "px Arial";
+
+      for (let ring = 1; ring <= 4; ring++) {
+        const distance = MAX_DISTANCE * ring / 4;
+        const position = radius * ring / 4;
+
+        context.fillText(distance + " cm", 7, -position + 13);
+      }
+    }
+
+    function drawSweepTrail(geometry) {
+      context.save();
+      context.translate(geometry.centerX, geometry.centerY);
+
+      for (let index = sweepHistory.length - 1; index >= 0; index--) {
+        const angle = angleToRadians(sweepHistory[index]);
+        const opacity = 0.02 + (1 - index / sweepHistory.length) * 0.42;
+
+        context.strokeStyle = "rgba(0,255,60," + opacity + ")";
+        context.lineWidth = 7;
+        context.beginPath();
+        context.moveTo(0, 0);
+        context.lineTo(
+          geometry.radius * Math.cos(angle),
+          geometry.radius * Math.sin(angle)
+        );
+        context.stroke();
+      }
+
+      context.restore();
+    }
+
+    function drawSweepLine(geometry) {
+      const angle = angleToRadians(currentAngle);
+      const endX = geometry.centerX + geometry.radius * Math.cos(angle);
+      const endY = geometry.centerY + geometry.radius * Math.sin(angle);
+
+      context.save();
+      context.strokeStyle = "#70ff7b";
+      context.lineWidth = 3;
+      context.shadowColor = "#35ff58";
+      context.shadowBlur = 18;
+
+      context.beginPath();
+      context.moveTo(geometry.centerX, geometry.centerY);
+      context.lineTo(endX, endY);
+      context.stroke();
+
+      context.restore();
+    }
+
+    function drawDetections(geometry) {
+      const now = performance.now();
+
+      context.save();
+      context.translate(geometry.centerX, geometry.centerY);
+
+      for (let detectedAngle = 0; detectedAngle <= 360; detectedAngle++) {
+        const distance = detectedDistance[detectedAngle];
+
+        if (distance < 2 || distance > MAX_DISTANCE) continue;
+
+        const age = now - detectedTime[detectedAngle];
+
+        if (age > DETECTION_LIFETIME) {
+          detectedDistance[detectedAngle] = 0;
+          continue;
+        }
+
+        const opacity = 1 - age / DETECTION_LIFETIME;
+        const objectRadius = (distance / MAX_DISTANCE) * geometry.radius;
+        const angle = angleToRadians(detectedAngle);
+
+        const objectX = objectRadius * Math.cos(angle);
+        const objectY = objectRadius * Math.sin(angle);
+        const outsideX = geometry.radius * Math.cos(angle);
+        const outsideY = geometry.radius * Math.sin(angle);
+
+        context.strokeStyle = "rgba(255,56,46," + opacity + ")";
+        context.lineWidth = 6;
+        context.beginPath();
+        context.moveTo(objectX, objectY);
+        context.lineTo(outsideX, outsideY);
+        context.stroke();
+
+        context.fillStyle = "rgba(255,147,72," + opacity + ")";
+        context.shadowColor = "rgba(255,70,30,0.9)";
+        context.shadowBlur = 13;
+        context.beginPath();
+        context.arc(objectX, objectY, 6, 0, Math.PI * 2);
+        context.fill();
+        context.shadowBlur = 0;
+      }
+
+      context.restore();
+    }
+
+    function drawCenter(geometry) {
+      context.fillStyle = "rgba(0,255,60,0.25)";
+      context.beginPath();
+      context.arc(geometry.centerX, geometry.centerY, 13, 0, Math.PI * 2);
+      context.fill();
+
+      context.fillStyle = "#70ff7b";
+      context.beginPath();
+      context.arc(geometry.centerX, geometry.centerY, 5, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    function render() {
+      const geometry = getGeometry();
+
+      context.clearRect(0, 0, geometry.width, geometry.height);
+
+      drawBackground(geometry);
+      drawDetections(geometry);
+      drawGrid(geometry);
+      drawSweepTrail(geometry);
+      drawSweepLine(geometry);
+      drawCenter(geometry);
+
+      requestAnimationFrame(render);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    resizeCanvas();
+    updateInformation();
+    resetSimulation();
+    startSimulation();
+    render();
+  </script>
+</body>
+</html>

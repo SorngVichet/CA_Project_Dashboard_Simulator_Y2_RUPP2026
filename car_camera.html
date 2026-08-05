@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Car Camera</title>
+<style>
+
+:root{
+    --bg:#0A0D10;
+    --panel:#12161A;
+    --border:#212830;
+    --text:#E8ECEF;
+    --muted:#6B7684;
+    --teal:#2DD4BF;
+    --amber:#F5A623;
+    --blue:#4C8DFF;
+    --red:#FF5470;
+}
+
+*{box-sizing:border-box;}
+
+body{
+    margin:0;
+    padding:0;
+    background:var(--bg);
+    background-image:
+        radial-gradient(circle at 15% 0%, rgba(45,212,191,0.06), transparent 40%),
+        radial-gradient(circle at 85% 100%, rgba(76,141,255,0.05), transparent 40%);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    min-height:100vh;
+}
+
+.wrap{
+    max-width:520px;
+    margin:0 auto;
+    padding:18px 16px 40px;
+}
+
+.back-link{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--muted);
+    text-decoration:none;
+    margin-bottom:14px;
+    background:none;
+    border:none;
+    cursor:pointer;
+    padding:0;
+    font-family:inherit;
+}
+
+.back-link:active{color:var(--text);}
+
+header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:6px 2px 20px;
+}
+
+.brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.brand-mark{
+    width:30px;
+    height:30px;
+    border-radius:8px;
+    background:linear-gradient(155deg,var(--teal),#0f7a6c);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:15px;
+    flex-shrink:0;
+}
+
+.brand-text{
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--text);
+    line-height:1.3;
+}
+
+.brand-text span{
+    display:block;
+    font-size:10px;
+    font-weight:500;
+    letter-spacing:.1em;
+    color:var(--muted);
+    text-transform:none;
+}
+
+.live-pill{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:6px 12px 6px 10px;
+    font-family:ui-monospace,"SFMono-Regular","Cascadia Mono",Consolas,monospace;
+    font-size:11px;
+    letter-spacing:.08em;
+    color:var(--muted);
+}
+
+.dot{
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    background:var(--muted);
+    flex-shrink:0;
+    box-shadow:0 0 0 0 rgba(45,212,191,.6);
+}
+
+.dot.on{
+    background:var(--teal);
+    animation:pulse 1.8s infinite;
+}
+
+@keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(45,212,191,.55);}
+    70%{box-shadow:0 0 0 7px rgba(45,212,191,0);}
+    100%{box-shadow:0 0 0 0 rgba(45,212,191,0);}
+}
+
+.viewfinder{
+    position:relative;
+    background:#000;
+    border-radius:14px;
+    overflow:hidden;
+    aspect-ratio:4/3;
+    border:1px solid var(--border);
+    cursor:pointer;
+}
+
+.viewfinder img, .viewfinder canvas{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    display:block;
+}
+
+.viewfinder .flash-wash{
+    position:absolute; inset:0;
+    background:radial-gradient(circle, rgba(245,166,35,0.35), rgba(245,166,35,0.12));
+    opacity:0;
+    transition:opacity .15s;
+    pointer-events:none;
+}
+
+.viewfinder .start-hint{
+    position:absolute; inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    text-align:center;
+    padding:20px;
+    color:var(--muted);
+    font-size:12.5px;
+    font-family:ui-monospace,"SFMono-Regular","Cascadia Mono",Consolas,monospace;
+    letter-spacing:.03em;
+}
+
+.viewfinder .start-hint .ic{font-size:26px;}
+
+.corner{
+    position:absolute;
+    width:22px;
+    height:22px;
+    border-color:var(--teal);
+    opacity:.85;
+    pointer-events:none;
+}
+
+.corner.tl{top:10px;left:10px;border-top:2px solid;border-left:2px solid;border-radius:4px 0 0 0;}
+.corner.tr{top:10px;right:10px;border-top:2px solid;border-right:2px solid;border-radius:0 4px 0 0;}
+.corner.bl{bottom:10px;left:10px;border-bottom:2px solid;border-left:2px solid;border-radius:0 0 0 4px;}
+.corner.br{bottom:10px;right:10px;border-bottom:2px solid;border-right:2px solid;border-radius:0 0 4px 0;}
+
+.rec-tag{
+    position:absolute;
+    top:10px;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    align-items:center;
+    gap:6px;
+    background:rgba(10,13,16,.72);
+    backdrop-filter:blur(4px);
+    border:1px solid rgba(255,255,255,.08);
+    padding:5px 10px;
+    border-radius:20px;
+    font-family:ui-monospace,"SFMono-Regular","Cascadia Mono",Consolas,monospace;
+    font-size:10px;
+    letter-spacing:.14em;
+    color:var(--text);
+}
+
+.section-label{
+    font-size:10px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:24px 0 10px 2px;
+}
+
+.capture-btn{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:var(--teal);
+    color:#04211C;
+    border:none;
+    border-radius:12px;
+    padding:16px;
+    font-size:15px;
+    font-weight:700;
+    letter-spacing:.02em;
+    cursor:pointer;
+    text-decoration:none;
+    transition:filter .15s;
+    font-family:inherit;
+}
+
+.capture-btn:active{filter:brightness(.9);}
+.capture-btn:disabled{opacity:.45;cursor:not-allowed;filter:none;}
+
+.toggle-row{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+    margin-top:10px;
+}
+
+.toggle{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px 6px;
+    text-align:center;
+    color:var(--muted);
+    cursor:pointer;
+    transition:border-color .15s,color .15s,background .15s;
+    user-select:none;
+}
+
+.toggle .ic{
+    font-size:17px;
+    display:block;
+    margin-bottom:5px;
+}
+
+.toggle .lb{
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.03em;
+}
+
+.toggle.amber-on{
+    border-color:var(--amber);
+    background:rgba(245,166,35,.1);
+    color:var(--amber);
+}
+
+.toggle.blue-on{
+    border-color:var(--blue);
+    background:rgba(76,141,255,.1);
+    color:var(--blue);
+}
+
+.adv-toggle{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px 14px;
+    color:var(--text);
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    margin-top:22px;
+    font-family:inherit;
+}
+
+.adv-toggle .chev{
+    color:var(--muted);
+    transition:transform .15s;
+}
+
+.adv-toggle.open .chev{transform:rotate(180deg);}
+
+.adv-panel{
+    max-height:0;
+    overflow:hidden;
+    transition:max-height .2s ease;
+}
+
+.adv-panel.open{max-height:400px;}
+
+.adv-inner{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-top:none;
+    border-radius:0 0 10px 10px;
+    padding:14px;
+    margin-top:-1px;
+}
+
+.field{margin-bottom:14px;}
+.field:last-child{margin-bottom:0;}
+
+.field-label{
+    display:flex;
+    justify-content:space-between;
+    font-size:11px;
+    color:var(--muted);
+    margin-bottom:6px;
+    letter-spacing:.03em;
+}
+
+.field-label b{color:var(--text);font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-weight:600;}
+
+select{
+    width:100%;
+    background:#171c21;
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:9px 10px;
+    font-size:13px;
+}
+
+input[type=range]{
+    width:100%;
+    accent-color:var(--teal);
+}
+
+.bottom-row{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-top:22px;
+}
+
+.nav-btn{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    width:100%;
+    margin-top:0;
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:12px;
+    padding:14px;
+    font-size:14px;
+    font-weight:600;
+    text-decoration:none;
+    transition:border-color .15s,background .15s;
+    cursor:pointer;
+    font-family:inherit;
+}
+
+.nav-btn:active{
+    background:var(--panel);
+    border-color:#2c343c;
+}
+
+footer{
+    text-align:center;
+    margin-top:26px;
+    font-size:10px;
+    letter-spacing:.1em;
+    color:#3E4750;
+    font-family:ui-monospace,"SFMono-Regular","Cascadia Mono",Consolas,monospace;
+}
+
+</style>
+</head>
+<body onload="init()">
+<div class="wrap">
+
+    <a class="back-link" href="index.html">&larr; Home</a>
+
+    <header>
+        <div class="brand">
+            <div class="brand-mark">&#128663;</div>
+            <div class="brand-text">Car Camera
+                <span>Camera Console &middot; Simulator</span>
+            </div>
+        </div>
+        <div class="live-pill">
+            <span class="dot" id="statusDot"></span>
+            <span id="statusText">OFFLINE</span>
+        </div>
+    </header>
+
+    <div class="viewfinder" id="viewfinder" onclick="ensureCamera()">
+        <canvas id="stream" width="800" height="600"></canvas>
+        <div class="flash-wash" id="flashWash"></div>
+        <div class="start-hint" id="startHint">
+            <span class="ic">&#128247;</span>
+            <span>Tap to enable your camera</span>
+        </div>
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+        <div class="rec-tag" id="recTag" style="display:none;">
+            <span class="dot on"></span>
+            LIVE
+        </div>
+    </div>
+
+    <div class="section-label">Capture</div>
+    <button class="capture-btn" id="captureBtn" onclick="capturePhoto()" disabled>&#128247; Capture Frame</button>
+
+    <div class="toggle-row">
+        <div id="flashBtn" class="toggle" onclick="toggleFlash()">
+            <span class="ic">&#9889;</span>
+            <span class="lb">Flash</span>
+        </div>
+        <div id="flipBtn" class="toggle" onclick="toggleFlip()">
+            <span class="ic">&#8597;&#65039;</span>
+            <span class="lb">Flip</span>
+        </div>
+        <div id="mirrorBtn" class="toggle" onclick="toggleMirror()">
+            <span class="ic">&#8596;&#65039;</span>
+            <span class="lb">Mirror</span>
+        </div>
+    </div>
+
+    <div id="advToggle" class="adv-toggle" onclick="toggleAdvanced()">
+        <span>&#9881;&#65039; Advanced Settings</span>
+        <span class="chev">&#9660;</span>
+    </div>
+    <div id="advPanel" class="adv-panel">
+        <div class="adv-inner">
+
+            <div class="field">
+                <div class="field-label"><span>Camera Source</span></div>
+                <select id="deviceSelect" onchange="switchDevice(this.value)">
+                    <option>Loading…</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <div class="field-label"><span>Resolution</span></div>
+                <select id="resSelect" onchange="setControl('framesize', this.value)">
+                    <option value="6">CIF (400x296)</option>
+                    <option value="8">VGA (640x480)</option>
+                    <option value="9" selected>SVGA (800x600)</option>
+                    <option value="10">XGA (1024x768)</option>
+                    <option value="11">HD (1280x720)</option>
+                    <option value="13">UXGA (1600x1200)</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <div class="field-label"><span>Quality</span><b id="qualityVal">10</b></div>
+                <input type="range" id="qualityRange" min="4" max="63" value="10"
+                    oninput="document.getElementById('qualityVal').innerText=this.value"
+                    onchange="setControl('quality', this.value)">
+            </div>
+
+            <div class="field">
+                <div class="field-label"><span>Brightness</span><b id="brightVal">0</b></div>
+                <input type="range" id="brightRange" min="-2" max="2" value="0"
+                    oninput="document.getElementById('brightVal').innerText=this.value"
+                    onchange="setControl('brightness', this.value)">
+            </div>
+
+        </div>
+    </div>
+
+    <div class="bottom-row">
+        <button class="nav-btn" onclick="ensureCamera()">&#9654;&#65039; Start / Resume</button>
+        <button class="nav-btn" onclick="restartCamera()">&#128260; Restart Camera</button>
+    </div>
+
+    <footer>SMART PATROL NETWORK &middot; CAR CAMERA (LOCAL SIMULATOR)</footer>
+
+</div>
+
+<script>
+
+// ---- state ----
+let videoEl = document.createElement('video');
+videoEl.autoplay = true; videoEl.muted = true; videoEl.playsInline = true;
+const canvas = document.getElementById('stream');
+const ctx = canvas.getContext('2d');
+
+let stream = null;
+let running = false;
+let rafId = null;
+
+let flashOn = false;
+let flipOn = false;   // vflip
+let mirrorOn = false; // hmirror
+let brightness = 0;
+let quality = 10;
+
+const FRAMESIZE_MAP = {
+  "6":  [400, 296],
+  "8":  [640, 480],
+  "9":  [800, 600],
+  "10": [1024, 768],
+  "11": [1280, 720],
+  "13": [1600, 1200]
+};
+let framesize = "9";
+
+function pixelationFor(q){
+  const clamped = Math.min(63, Math.max(4, q));
+  const t = (clamped - 4) / (63 - 4);
+  return 1 - t * 0.55;
+}
+
+function setControl(name, val){
+  // Local equivalent of the original fetch('/control?var=...') call —
+  // no network hop needed since we're driving the local webcam directly.
+  if(name === 'framesize'){
+    framesize = String(val);
+    const [w,h] = FRAMESIZE_MAP[framesize] || [800,600];
+    canvas.width = w; canvas.height = h;
+  } else if(name === 'quality'){
+    quality = parseInt(val, 10);
+  } else if(name === 'brightness'){
+    brightness = parseInt(val, 10);
+  } else if(name === 'led_intensity'){
+    // handled by toggleFlash directly
+  } else if(name === 'vflip'){
+    flipOn = val == 1;
+  } else if(name === 'hmirror'){
+    mirrorOn = val == 1;
+  }
+}
+
+function toggleFlash(){
+  flashOn = !flashOn;
+  setControl('led_intensity', flashOn ? 255 : 0);
+  document.getElementById('flashBtn').className = 'toggle' + (flashOn ? ' amber-on' : '');
+  document.getElementById('flashWash').style.opacity = flashOn ? '1' : '0';
+}
+
+function toggleFlip(){
+  flipOn = !flipOn;
+  setControl('vflip', flipOn ? 1 : 0);
+  document.getElementById('flipBtn').className = 'toggle' + (flipOn ? ' blue-on' : '');
+}
+
+function toggleMirror(){
+  mirrorOn = !mirrorOn;
+  setControl('hmirror', mirrorOn ? 1 : 0);
+  document.getElementById('mirrorBtn').className = 'toggle' + (mirrorOn ? ' blue-on' : '');
+}
+
+function toggleAdvanced(){
+  document.getElementById('advToggle').classList.toggle('open');
+  document.getElementById('advPanel').classList.toggle('open');
+}
+
+function capturePhoto(){
+  if(!running) return;
+  const q = Math.max(0.2, 1 - (quality / 63));
+  const url = canvas.toDataURL('image/jpeg', q);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'car_capture.jpg';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function drawLoop(){
+  if(!running) return;
+  const w = canvas.width, h = canvas.height;
+  const scale = pixelationFor(quality);
+  const rw = Math.max(2, Math.round(w * scale));
+  const rh = Math.max(2, Math.round(h * scale));
+
+  ctx.save();
+  ctx.filter = `brightness(${100 + brightness * 20}%)`;
+  ctx.translate(mirrorOn ? w : 0, flipOn ? h : 0);
+  ctx.scale(mirrorOn ? -1 : 1, flipOn ? -1 : 1);
+
+  if(videoEl.videoWidth){
+    ctx.drawImage(videoEl, 0, 0, rw, rh);
+    if(rw !== w || rh !== h){
+      const imgData = ctx.getImageData(0, 0, rw, rh);
+      ctx.clearRect(0, 0, w, h);
+      ctx.putImageData(imgData, 0, 0);
+      ctx.drawImage(canvas, 0, 0, rw, rh, 0, 0, w, h);
+    }
+  }
+  ctx.restore();
+
+  rafId = requestAnimationFrame(drawLoop);
+}
+
+async function populateDevices(){
+  try{
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter(d => d.kind === 'videoinput');
+    const sel = document.getElementById('deviceSelect');
+    sel.innerHTML = '';
+    if(cams.length === 0){
+      sel.innerHTML = '<option>No camera found</option>';
+      return;
+    }
+    cams.forEach((d,i) => {
+      const opt = document.createElement('option');
+      opt.value = d.deviceId;
+      opt.textContent = d.label || `Camera ${i+1}`;
+      sel.appendChild(opt);
+    });
+  }catch(e){
+    document.getElementById('deviceSelect').innerHTML = '<option>Camera list unavailable</option>';
+  }
+}
+
+async function ensureCamera(deviceId){
+  if(running) return;
+  try{
+    const constraints = { video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false };
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    videoEl.srcObject = stream;
+    await videoEl.play();
+    await populateDevices();
+
+    running = true;
+    document.getElementById('startHint').style.display = 'none';
+    document.getElementById('recTag').style.display = 'flex';
+    document.getElementById('statusDot').classList.add('on');
+    document.getElementById('statusText').innerText = 'LIVE';
+    document.getElementById('captureBtn').disabled = false;
+    drawLoop();
+  }catch(err){
+    document.getElementById('startHint').innerHTML =
+      '<span class="ic">&#9888;&#65039;</span><span>Camera access failed: ' + err.message + '</span>';
+  }
+}
+
+function stopCamera(){
+  running = false;
+  if(rafId) cancelAnimationFrame(rafId);
+  if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  document.getElementById('startHint').style.display = 'flex';
+  document.getElementById('startHint').innerHTML = '<span class="ic">&#128247;</span><span>Tap to enable your camera</span>';
+  document.getElementById('recTag').style.display = 'none';
+  document.getElementById('statusDot').classList.remove('on');
+  document.getElementById('statusText').innerText = 'OFFLINE';
+  document.getElementById('captureBtn').disabled = true;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function restartCamera(){
+  stopCamera();
+  ensureCamera();
+}
+
+function switchDevice(deviceId){
+  stopCamera();
+  ensureCamera(deviceId);
+}
+
+async function init(){
+  // Local defaults — the original fetched /status from the ESP32; here we just
+  // seed the UI with sensible starting values since there's no device to ask.
+  const [w,h] = FRAMESIZE_MAP[framesize];
+  canvas.width = w; canvas.height = h;
+  await populateDevices();
+}
+
+</script>
+</body>
+</html>

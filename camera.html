@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Patrol Camera</title>
+<style>
+
+:root{
+    --bg:#0A0D10;
+    --panel:#12161A;
+    --panel-2:#171C21;
+    --border:#212830;
+    --text:#E8ECEF;
+    --muted:#6B7684;
+    --teal:#2DD4BF;
+    --amber:#F5A623;
+    --blue:#4C8DFF;
+    --red:#FF5470;
+}
+
+*{box-sizing:border-box;}
+
+body{
+    margin:0;
+    padding:0;
+    background:var(--bg);
+    background-image:
+        radial-gradient(circle at 15% 0%, rgba(45,212,191,0.06), transparent 40%),
+        radial-gradient(circle at 85% 100%, rgba(76,141,255,0.05), transparent 40%);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    min-height:100vh;
+}
+
+.mono{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono",Consolas,monospace;}
+
+.wrap{
+    max-width:520px;
+    margin:0 auto;
+    padding:18px 16px 40px;
+}
+.wrap.wide{max-width:1100px;}
+
+header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:14px;
+    padding:6px 2px 20px;
+}
+
+.brand{display:flex; align-items:center; gap:10px;}
+
+.brand-mark{
+    width:30px; height:30px; border-radius:8px;
+    background:linear-gradient(155deg,var(--teal),#0f7a6c);
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; flex-shrink:0;
+}
+
+.brand-text{font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text); line-height:1.3;}
+.brand-text span{display:block; font-size:10px; font-weight:500; letter-spacing:.1em; color:var(--muted); text-transform:none;}
+
+.live-pill{
+    display:flex; align-items:center; gap:7px;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:20px; padding:6px 12px 6px 10px;
+    font-size:11px; letter-spacing:.08em; color:var(--muted);
+}
+
+.back-link{
+    display:inline-flex; align-items:center; gap:5px;
+    font-size:12px; font-weight:600; color:var(--text);
+    text-decoration:none; background:var(--panel); border:1px solid var(--border);
+    padding:9px 14px; border-radius:9px; cursor:pointer;
+}
+.back-link:active{background:var(--panel-2);}
+
+.dot{width:8px; height:8px; border-radius:50%; background:var(--red); flex-shrink:0;}
+.dot.on{background:var(--teal); animation:pulse 1.8s infinite;}
+
+@keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(45,212,191,.55);}
+    70%{box-shadow:0 0 0 7px rgba(45,212,191,0);}
+    100%{box-shadow:0 0 0 0 rgba(45,212,191,0);}
+}
+
+/* ---------- Viewfinder ---------- */
+.viewfinder{
+    position:relative; background:#000; border-radius:14px; overflow:hidden;
+    aspect-ratio:4/3; border:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+}
+.viewfinder video, .viewfinder img{width:100%; height:100%; object-fit:cover; display:block;}
+.viewfinder .vf-placeholder{
+    color:var(--muted); font-size:12.5px; text-align:center; padding:24px; line-height:1.7;
+}
+.viewfinder .vf-placeholder b{color:var(--text); display:block; margin-bottom:6px; font-size:13px;}
+
+.corner{position:absolute; width:22px; height:22px; border-color:var(--teal); opacity:.85; pointer-events:none;}
+.corner.tl{top:10px;left:10px;border-top:2px solid;border-left:2px solid;border-radius:4px 0 0 0;}
+.corner.tr{top:10px;right:10px;border-top:2px solid;border-right:2px solid;border-radius:0 4px 0 0;}
+.corner.bl{bottom:10px;left:10px;border-bottom:2px solid;border-left:2px solid;border-radius:0 0 0 4px;}
+.corner.br{bottom:10px;right:10px;border-bottom:2px solid;border-right:2px solid;border-radius:0 0 4px 0;}
+
+.rec-tag{
+    position:absolute; top:10px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:6px;
+    background:rgba(10,13,16,.72); backdrop-filter:blur(4px);
+    border:1px solid rgba(255,255,255,.08); padding:5px 10px; border-radius:20px;
+    font-size:10px; letter-spacing:.14em; color:var(--text);
+}
+
+/* ---------- Stat strip ---------- */
+.stats{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;}
+.storage-bar{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:20px;}
+
+.stat{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:11px 13px;}
+.stat-label{font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:4px;}
+.stat-value{font-size:13px; color:var(--teal); text-transform:uppercase; letter-spacing:.03em;}
+
+/* ---------- Controls ---------- */
+.section-label{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:24px 0 10px 2px;}
+
+.capture-btn{
+    width:100%; display:flex; align-items:center; justify-content:center; gap:10px;
+    background:var(--teal); color:#04211C; border:none; border-radius:12px; padding:16px;
+    font-size:15px; font-weight:700; letter-spacing:.02em; cursor:pointer; text-decoration:none;
+    transition:filter .15s;
+}
+.capture-btn:active{filter:brightness(.9);}
+.capture-btn[disabled]{opacity:.5; cursor:not-allowed;}
+
+.toggle-row{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:10px;}
+.toggle{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:12px 6px; text-align:center; color:var(--muted); text-decoration:none;
+    cursor:pointer; transition:border-color .15s,color .15s,background .15s;
+}
+.toggle .ic{font-size:17px; display:block; margin-bottom:5px;}
+.toggle .lb{font-size:11px; font-weight:600; letter-spacing:.03em;}
+.toggle.amber-on{border-color:var(--amber); background:rgba(245,166,35,.1); color:var(--amber);}
+.toggle.blue-on{border-color:var(--blue); background:rgba(76,141,255,.1); color:var(--blue);}
+
+.bottom-row{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:22px;}
+.nav-btn{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    background:transparent; border:1px solid var(--border); color:var(--text);
+    border-radius:12px; padding:14px; font-size:14px; font-weight:600;
+    text-decoration:none; cursor:pointer; transition:border-color .15s,background .15s;
+}
+.nav-btn:active{background:var(--panel); border-color:#2c343c;}
+
+.danger-row{text-align:right; margin-bottom:22px;}
+.danger-btn{
+    display:inline-flex; align-items:center; gap:7px;
+    background:rgba(255,84,112,.1); border:1px solid rgba(255,84,112,.35); color:var(--red);
+    text-decoration:none; font-size:12px; font-weight:600; padding:9px 14px; border-radius:9px; cursor:pointer;
+}
+.danger-btn:active{background:rgba(255,84,112,.18);}
+
+/* ---------- Gallery grid ---------- */
+.gallery{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px;}
+.card{background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; transition:border-color .15s,transform .15s;}
+.card:hover{border-color:#2c343c; transform:translateY(-2px);}
+.card img{width:100%; height:160px; object-fit:cover; display:block; cursor:pointer; background:#000;}
+.info{padding:12px 13px 13px;}
+.filename{font-size:12px; font-weight:600; word-break:break-all; color:var(--text);}
+.filesize{margin-top:5px; color:var(--muted); font-size:11px;}
+.actions{margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;}
+.actionButton{
+    flex:1; text-align:center; padding:8px 6px; border-radius:7px; color:var(--text);
+    text-decoration:none; font-size:11px; font-weight:600; border:1px solid var(--border);
+    background:var(--panel-2); cursor:pointer;
+}
+.actionButton:active{filter:brightness(1.15);}
+.viewBtn{color:var(--blue); border-color:rgba(76,141,255,.3);}
+.downloadBtn{color:var(--teal); border-color:rgba(45,212,191,.3);}
+.deleteBtn{color:var(--red); border-color:rgba(255,84,112,.3);}
+
+.empty{text-align:center; color:var(--muted); padding:60px 20px; border:1px dashed var(--border); border-radius:12px; font-size:13px; line-height:1.8;}
+
+/* ---------- Lightbox ---------- */
+#lightbox{display:none; position:fixed; inset:0; background:rgba(5,7,9,.94); justify-content:center; align-items:center; z-index:9999;}
+#lightbox img{max-width:94%; max-height:88%; border-radius:10px; box-shadow:0 0 40px rgba(0,0,0,.6);}
+#closeBtn{position:absolute; top:18px; right:24px; color:var(--text); font-size:34px; cursor:pointer; user-select:none; opacity:.8;}
+#closeBtn:hover{opacity:1;}
+
+footer{text-align:center; margin-top:26px; font-size:10px; letter-spacing:.1em; color:#3E4750;}
+
+[hidden]{display:none !important;}
+
+</style>
+</head>
+<body>
+
+<!-- ================= CONSOLE VIEW ================= -->
+<div id="consoleView">
+<div class="wrap">
+
+    <a class="back-link" id="dashLink" href="index.html">&larr; Dashboard</a>
+
+    <header>
+        <div class="brand">
+            <div class="brand-mark">📡</div>
+            <div class="brand-text">Smart Patrol
+                <span>Camera Console</span>
+            </div>
+        </div>
+        <div class="live-pill">
+            <span id="liveDot" class="dot"></span>
+            <span id="liveText" class="mono">OFFLINE</span>
+        </div>
+    </header>
+
+    <div class="viewfinder" id="viewfinder">
+        <video id="video" autoplay muted playsinline hidden></video>
+        <div class="vf-placeholder" id="vfPlaceholder">
+            <b>NO SIGNAL</b>
+            Allow camera access to use this device as the patrol camera.
+        </div>
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+        <div class="rec-tag mono">
+            <span id="recDot" class="dot"></span>
+            LIVE
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <div class="stat-label">Camera</div>
+            <div id="camera" class="stat-value mono">Loading...</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Storage</div>
+            <div id="storage" class="stat-value mono">Loading...</div>
+        </div>
+    </div>
+
+    <div class="section-label">Capture</div>
+    <div id="captureBtn" class="capture-btn">📸 Capture Frame</div>
+
+    <div class="toggle-row">
+        <div id="flashBtn" class="toggle">
+            <span class="ic">⚡</span>
+            <span class="lb">Flash</span>
+        </div>
+        <div id="flipBtn" class="toggle">
+            <span class="ic">↕️</span>
+            <span class="lb">Flip</span>
+        </div>
+        <div id="mirrorBtn" class="toggle">
+            <span class="ic">↔️</span>
+            <span class="lb">Mirror</span>
+        </div>
+    </div>
+
+    <div class="bottom-row">
+        <a class="nav-btn" id="homeBtn" href="index.html">🏠 Home</a>
+        <div class="nav-btn" id="galleryBtn">🗂 Gallery</div>
+    </div>
+
+    <footer class="mono">SMART PATROL CAM &middot; LOCAL CONSOLE</footer>
+
+</div>
+</div>
+
+<!-- ================= GALLERY VIEW ================= -->
+<div id="galleryView" hidden>
+<div class="wrap wide">
+
+    <header>
+        <div class="brand">
+            <div class="brand-mark">🗂</div>
+            <div class="brand-text">Gallery
+                <span>Saved Frames</span>
+            </div>
+        </div>
+        <a class="back-link" id="backToConsole">&larr; Back to Console</a>
+    </header>
+
+    <div class="storage-bar">
+        <div class="stat">
+            <div class="stat-label">Images</div>
+            <div class="stat-value mono" id="statImages">0</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Used</div>
+            <div class="stat-value mono" id="statUsed">0 KB</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Free</div>
+            <div class="stat-value mono">Browser</div>
+        </div>
+        <div class="stat">
+            <div class="stat-label">Total</div>
+            <div class="stat-value mono">Session</div>
+        </div>
+    </div>
+
+    <div class="danger-row" id="dangerRow" hidden>
+        <div class="danger-btn" id="deleteAllBtn">🗑 Delete All Images</div>
+    </div>
+
+    <div class="gallery" id="galleryGrid"></div>
+    <div class="empty" id="emptyState" hidden>
+        No frames captured yet.<br>Head back to the console and hit Capture.
+    </div>
+
+    <div id="lightbox">
+        <span id="closeBtn">&times;</span>
+        <img id="lightboxImage">
+    </div>
+
+    <footer class="mono">SMART PATROL CAM &middot; LOCAL CONSOLE</footer>
+
+</div>
+</div>
+
+<script>
+(function(){
+  const state = { images: [], camActive:false, stream:null, flash:false, flip:false, mirror:false, counter:0 };
+
+  const video = document.getElementById('video');
+  const vfPlaceholder = document.getElementById('vfPlaceholder');
+  const liveDot = document.getElementById('liveDot');
+  const liveText = document.getElementById('liveText');
+  const recDot = document.getElementById('recDot');
+  const cameraStat = document.getElementById('camera');
+  const storageStat = document.getElementById('storage');
+  const captureBtn = document.getElementById('captureBtn');
+  const flashBtn = document.getElementById('flashBtn');
+  const flipBtn = document.getElementById('flipBtn');
+  const mirrorBtn = document.getElementById('mirrorBtn');
+
+  const consoleView = document.getElementById('consoleView');
+  const galleryView = document.getElementById('galleryView');
+  const galleryGrid = document.getElementById('galleryGrid');
+  const emptyState = document.getElementById('emptyState');
+  const statImages = document.getElementById('statImages');
+  const statUsed = document.getElementById('statUsed');
+  const dangerRow = document.getElementById('dangerRow');
+
+  const lightbox = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lightboxImage');
+  document.getElementById('closeBtn').onclick = () => lightbox.style.display='none';
+  lightbox.onclick = (e) => { if(e.target.id==='lightbox') lightbox.style.display='none'; };
+
+  // ---- nav (single-page: console <-> gallery) ----
+  function showConsole(){ consoleView.hidden=false; galleryView.hidden=true; }
+  function showGallery(){ consoleView.hidden=true; galleryView.hidden=false; renderGallery(); }
+  // Both now navigate to the real hub home page (index.html)
+  document.getElementById('galleryBtn').onclick = showGallery;
+  document.getElementById('backToConsole').onclick = (e) => { e.preventDefault(); showConsole(); };
+
+  function formatBytes(b){
+    if(b < 1024) return b + ' B';
+    if(b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+    return (b/(1024*1024)).toFixed(2) + ' MB';
+  }
+
+  function applyVideoTransform(){
+    let t = '';
+    if(state.mirror) t += 'scaleX(-1) ';
+    if(state.flip) t += 'scaleY(-1) ';
+    video.style.transform = t.trim();
+  }
+
+  async function enableCamera(){
+    if(state.camActive) return true;
+    try{
+      state.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
+      video.srcObject = state.stream;
+      video.hidden = false;
+      vfPlaceholder.hidden = true;
+      state.camActive = true;
+      updateStatus();
+      captureBtn.removeAttribute('disabled');
+      return true;
+    }catch(err){
+      state.camActive = false;
+      updateStatus();
+      return false;
+    }
+  }
+
+  function updateStatus(){
+    const online = state.camActive;
+    cameraStat.textContent = online ? 'online' : 'offline';
+    storageStat.textContent = state.images.length + ' frames';
+    liveDot.className = 'dot' + (online ? ' on' : '');
+    liveText.textContent = online ? 'LIVE' : 'OFFLINE';
+    recDot.className = 'dot' + (online ? ' on' : '');
+    flashBtn.className = 'toggle' + (state.flash ? ' amber-on' : '');
+    flipBtn.className = 'toggle' + (state.flip ? ' blue-on' : '');
+    mirrorBtn.className = 'toggle' + (state.mirror ? ' blue-on' : '');
+  }
+
+  captureBtn.setAttribute('disabled','');
+  captureBtn.onclick = async () => {
+    if(!state.camActive){
+      const ok = await enableCamera();
+      if(!ok){
+        const original = captureBtn.innerHTML;
+        captureBtn.innerHTML = '⚠️ Camera Blocked';
+        setTimeout(()=>captureBtn.innerHTML = original, 1400);
+        return;
+      }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    if(state.mirror){ ctx.translate(canvas.width,0); ctx.scale(-1,1); }
+    if(state.flip){ ctx.translate(0,canvas.height); ctx.scale(1,-1); }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+    state.counter++;
+    const d = new Date();
+    const pad = n => n.toString().padStart(2,'0');
+    const stamp = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const approxBytes = Math.round((dataUrl.length - 'data:image/jpeg;base64,'.length) * 0.75);
+    state.images.unshift({ id: Date.now()+'_'+state.counter, name:`FRAME_${stamp}.jpg`, dataUrl, size: approxBytes });
+
+    const original = captureBtn.innerHTML;
+    captureBtn.innerHTML = '✅ Captured!';
+    setTimeout(() => { captureBtn.innerHTML = original; }, 1200);
+    updateStatus();
+  };
+
+  flashBtn.onclick = async () => {
+    state.flash = !state.flash;
+    if(state.stream){
+      const track = state.stream.getVideoTracks()[0];
+      try{ await track.applyConstraints({advanced:[{torch: state.flash}]}); }catch(e){ /* torch not supported on this camera */ }
+    }
+    updateStatus();
+  };
+  flipBtn.onclick = () => { state.flip = !state.flip; applyVideoTransform(); updateStatus(); };
+  mirrorBtn.onclick = () => { state.mirror = !state.mirror; applyVideoTransform(); updateStatus(); };
+
+  // ---- gallery ----
+  function renderGallery(){
+    galleryGrid.innerHTML = '';
+    const total = state.images.reduce((s,i)=>s+i.size,0);
+    statImages.textContent = state.images.length;
+    statUsed.textContent = formatBytes(total);
+    emptyState.hidden = state.images.length > 0;
+    dangerRow.hidden = state.images.length === 0;
+
+    state.images.forEach(img => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <img src="${img.dataUrl}" alt="${img.name}">
+        <div class="info">
+          <div class="filename mono">${img.name}</div>
+          <div class="filesize mono">${formatBytes(img.size)}</div>
+          <div class="actions">
+            <div class="actionButton viewBtn">View</div>
+            <a class="actionButton downloadBtn" download="${img.name}" href="${img.dataUrl}">Save</a>
+            <div class="actionButton deleteBtn">Del</div>
+          </div>
+        </div>`;
+      card.querySelector('img').onclick = () => openImage(img.dataUrl);
+      card.querySelector('.viewBtn').onclick = () => openImage(img.dataUrl);
+      card.querySelector('.deleteBtn').onclick = () => {
+        if(confirm('Delete this image?')){
+          state.images = state.images.filter(i => i.id !== img.id);
+          renderGallery();
+          updateStatus();
+        }
+      };
+      galleryGrid.appendChild(card);
+    });
+  }
+
+  document.getElementById('deleteAllBtn').onclick = () => {
+    if(confirm('Delete ALL images? This cannot be undone.')){
+      state.images = [];
+      renderGallery();
+      updateStatus();
+    }
+  };
+
+  function openImage(src){ lbImg.src = src; lightbox.style.display = 'flex'; }
+
+  updateStatus();
+  enableCamera();
+})();
+</script>
+</body>
+</html>

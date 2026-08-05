@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Garrison Command Hub</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --panel: #10151d;
+      --panel-border: #1e2733;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --blue: #60a5fa;
+      --red: #f87171;
+      --text-dim: #64748b;
+      --text: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: radial-gradient(circle at top left, #101825 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: 'Consolas', 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .page {
+      width: 100%;
+      max-width: 560px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--panel-border);
+      flex-wrap: wrap;
+      gap: 10px;
+      position: relative;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .header h1 {
+      font-size: 1.4rem;
+      letter-spacing: 1px;
+      color: var(--emerald);
+      margin: 0;
+      text-shadow: 0 0 12px rgba(52, 211, 153, 0.35);
+    }
+    .btn-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      color: var(--emerald);
+      border: 1px solid var(--emerald);
+      padding: 6px 14px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.15);
+      cursor: pointer;
+    }
+    .btn-home:hover {
+      background: var(--emerald);
+      color: var(--bg);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.4);
+      transform: translateY(-1px);
+    }
+    .live {
+      position: absolute;
+      right: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%   { opacity: 1; transform: scale(1); }
+      50%  { opacity: 0.4; transform: scale(0.75); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+    }
+    .card h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin: 0 0 14px 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--panel-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card.env h2 { color: var(--amber); }
+    .card.sec h2 { color: var(--blue); }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 0.95rem;
+    }
+    .row .label {
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      background: var(--text-dim);
+    }
+    .card.env .indicator { background: var(--amber); }
+    .card.sec .indicator { background: var(--blue); }
+    .row .value {
+      font-weight: 600;
+      font-size: 1.1rem;
+      transition: color 0.3s ease;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(96, 165, 250, 0.12);
+      color: var(--blue);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      transition: all 0.3s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .badge.alert {
+      background: rgba(248, 113, 113, 0.12);
+      color: var(--red);
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+    .value.alert { color: var(--red); text-shadow: 0 0 8px rgba(248,113,113,0.5); }
+
+    /* ---- simulator controls (no physical sensors, so this drives the readings) ---- */
+    .sim-row { padding: 10px 0; }
+    .sim-row .label {
+      display: flex; justify-content: space-between; align-items: center;
+      color: var(--text-dim); font-size: 0.85rem; margin-bottom: 6px;
+    }
+    .sim-row .label b { color: var(--text); font-weight: 600; }
+    .sim-row input[type=range] {
+      width: 100%; accent-color: var(--blue); background: transparent;
+    }
+    .sim-row input[type=range]:disabled { opacity: 0.35; }
+    .auto-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--panel-border);
+    }
+    .auto-row .label { color: var(--text-dim); font-size: 0.85rem; letter-spacing: .5px; text-transform: uppercase; }
+
+    .footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+  <div class="header">
+    <div class="header-left">
+      <a href="index.html" class="btn-home" id="backHome">&larr; BACK HOME</a>
+      <h1>Environment Safety</h1>
+    </div>
+    <div class="live"><span class="dot"></span>LIVE</div>
+  </div>
+
+  <div class="grid">
+    <div class="card env">
+      <h2>Environmental Metrics</h2>
+      <div class="row">
+        <span class="label"><span class="indicator"></span>Temperature</span>
+        <span id="temp" class="value">-- &deg;C</span>
+      </div>
+      <div class="row">
+        <span class="label"><span class="indicator"></span>Humidity</span>
+        <span id="hum" class="value">-- %</span>
+      </div>
+      <div class="row">
+        <span class="label"><span class="indicator"></span>Gas / Smoke</span>
+        <span id="gas" class="value">-- PPM</span>
+      </div>
+    </div>
+
+    <div class="card sec">
+      <h2>Sensor Simulator <span class="badge" id="autoToggle">AUTO ON</span></h2>
+      <div class="sim-row">
+        <div class="label">Temperature <b id="tempLbl">24.0 &deg;C</b></div>
+        <input type="range" id="tempSlider" min="15" max="55" step="0.5" value="24">
+      </div>
+      <div class="sim-row">
+        <div class="label">Humidity <b id="humLbl">48.0 %</b></div>
+        <input type="range" id="humSlider" min="10" max="95" step="0.5" value="48">
+      </div>
+      <div class="sim-row">
+        <div class="label">Gas / Smoke <b id="gasLbl">380 PPM</b></div>
+        <input type="range" id="gasSlider" min="150" max="2200" step="10" value="380">
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">GARRISON MESH &middot; NODE 01 &middot; AUTO-REFRESH 1.5s</div>
+  </div>
+
+<script>
+  function setValue(id, text, isAlert) {
+    const el = document.getElementById(id);
+    el.innerText = text;
+    el.classList.toggle('alert', !!isAlert);
+  }
+
+  const state = { temp: 24.0, hum: 48.0, gas: 380, auto: true };
+
+  const tempSlider = document.getElementById('tempSlider');
+  const humSlider = document.getElementById('humSlider');
+  const gasSlider = document.getElementById('gasSlider');
+  const tempLbl = document.getElementById('tempLbl');
+  const humLbl = document.getElementById('humLbl');
+  const gasLbl = document.getElementById('gasLbl');
+  const autoToggle = document.getElementById('autoToggle');
+
+  function syncSlidersFromState(){
+    tempSlider.value = state.temp;
+    humSlider.value = state.hum;
+    gasSlider.value = state.gas;
+    tempLbl.textContent = state.temp.toFixed(1) + ' \u00B0C';
+    humLbl.textContent = state.hum.toFixed(1) + ' %';
+    gasLbl.textContent = Math.round(state.gas) + ' PPM';
+  }
+
+  function setAuto(on){
+    state.auto = on;
+    autoToggle.textContent = on ? 'AUTO ON' : 'MANUAL';
+    autoToggle.classList.toggle('alert', !on);
+    [tempSlider, humSlider, gasSlider].forEach(s => s.disabled = on);
+  }
+  autoToggle.onclick = () => setAuto(!state.auto);
+
+  function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  function stepAuto(){
+    // gentle random walk with an occasional excursion into alert range
+    state.temp = clamp(state.temp + (Math.random() - 0.48) * 1.6, 18, 52);
+    state.hum  = clamp(state.hum  + (Math.random() - 0.5) * 3.5, 20, 90);
+    state.gas  = clamp(state.gas  + (Math.random() - 0.47) * 90, 150, 2200);
+  }
+
+  tempSlider.oninput = () => { state.temp = parseFloat(tempSlider.value); tempLbl.textContent = state.temp.toFixed(1) + ' \u00B0C'; };
+  humSlider.oninput  = () => { state.hum  = parseFloat(humSlider.value);  humLbl.textContent  = state.hum.toFixed(1) + ' %'; };
+  gasSlider.oninput  = () => { state.gas  = parseFloat(gasSlider.value);  gasLbl.textContent  = Math.round(state.gas) + ' PPM'; };
+
+  function refreshReadout(){
+    setValue('temp', state.temp.toFixed(1) + ' \u00B0C', state.temp >= 35);
+    setValue('hum', state.hum.toFixed(1) + ' %', false);
+    setValue('gas', Math.round(state.gas) + ' PPM', state.gas >= 1500);
+  }
+
+  setAuto(true);
+  syncSlidersFromState();
+  refreshReadout();
+
+  setInterval(() => {
+    if(state.auto){
+      stepAuto();
+      syncSlidersFromState();
+    }
+    refreshReadout();
+  }, 1500);
+</script>
+</body>
+</html>

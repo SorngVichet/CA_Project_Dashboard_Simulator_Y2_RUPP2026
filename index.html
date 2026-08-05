@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Patrol Network</title>
+<style>
+
+:root{
+    --bg:#0A0D10;
+    --panel:#12161A;
+    --panel-2:#171c21;
+    --border:#212830;
+    --border-lit:#2c343c;
+    --text:#E8ECEF;
+    --muted:#6B7684;
+    --teal:#2DD4BF;
+    --amber:#F5A623;
+    --blue:#4C8DFF;
+    --red:#FF5470;
+}
+
+*{box-sizing:border-box;}
+
+body{
+    margin:0;
+    padding:0;
+    background:var(--bg);
+    background-image:
+        radial-gradient(circle at 15% 0%, rgba(45,212,191,0.06), transparent 40%),
+        radial-gradient(circle at 85% 100%, rgba(76,141,255,0.05), transparent 40%);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    min-height:100vh;
+}
+
+.mono{font-family:ui-monospace,"SFMono-Regular","Cascadia Mono",Consolas,monospace;}
+
+.wrap{
+    max-width:920px;
+    margin:0 auto;
+    padding:22px 18px 50px;
+}
+
+header{
+    text-align:center;
+    padding:10px 0 28px;
+}
+
+.brand-mark{
+    width:44px;
+    height:44px;
+    border-radius:11px;
+    background:linear-gradient(155deg,var(--teal),#0f7a6c);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:22px;
+    margin:0 auto 12px;
+}
+
+h1{
+    font-size:16px;
+    font-weight:700;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    margin:0;
+}
+
+header p{
+    margin:6px 0 0;
+    font-size:11px;
+    letter-spacing:.1em;
+    color:var(--muted);
+    text-transform:uppercase;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+    gap:14px;
+}
+
+.card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:18px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    text-decoration:none;
+    color:var(--text);
+    transition:border-color .15s,transform .15s;
+    position:relative;
+}
+
+.card.linkable:hover{
+    border-color:var(--border-lit);
+    transform:translateY(-2px);
+}
+
+.card.offline{
+    opacity:.72;
+}
+
+.card-top{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+}
+
+.card-icon{
+    width:38px;
+    height:38px;
+    border-radius:10px;
+    background:#171c21;
+    border:1px solid var(--border);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:18px;
+}
+
+.status-pill{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:10px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    background:#171c21;
+    border:1px solid var(--border);
+    border-radius:20px;
+    padding:4px 9px 4px 7px;
+    cursor:pointer;
+    user-select:none;
+}
+.status-pill:hover{border-color:var(--border-lit); color:var(--text);}
+
+.dot{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:var(--muted);
+    flex-shrink:0;
+}
+
+.dot.on{
+    background:var(--teal);
+    animation:pulse 1.8s infinite;
+}
+
+@keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(45,212,191,.55);}
+    70%{box-shadow:0 0 0 6px rgba(45,212,191,0);}
+    100%{box-shadow:0 0 0 0 rgba(45,212,191,0);}
+}
+
+.card-name{
+    font-size:14px;
+    font-weight:700;
+}
+
+.card-mac{
+    font-size:10.5px;
+    color:var(--muted);
+    letter-spacing:.02em;
+}
+
+.card-cta{
+    margin-top:auto;
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--teal);
+}
+
+.card.offline .card-cta{
+    color:var(--muted);
+}
+
+.addr-row{
+    display:flex;
+    gap:6px;
+    margin-top:auto;
+}
+.addr-row input{
+    flex:1;
+    background:#0d1114;
+    border:1px solid var(--border);
+    border-radius:7px;
+    color:var(--text);
+    font-size:11.5px;
+    padding:7px 8px;
+    min-width:0;
+}
+.addr-row input:focus{outline:none; border-color:var(--teal);}
+.addr-row button{
+    background:var(--teal);
+    color:#04201c;
+    border:none;
+    border-radius:7px;
+    font-size:11px;
+    font-weight:700;
+    padding:0 10px;
+    cursor:pointer;
+}
+
+.card-remove{
+    position:absolute;
+    top:10px;
+    right:10px;
+    width:20px;
+    height:20px;
+    border-radius:50%;
+    background:#171c21;
+    border:1px solid var(--border);
+    color:var(--muted);
+    font-size:12px;
+    line-height:1;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+}
+.card:hover .card-remove{display:flex;}
+.card-remove:hover{color:var(--red); border-color:var(--red);}
+
+.add-card{
+    background:transparent;
+    border:1px dashed var(--border);
+    border-radius:14px;
+    padding:18px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:128px;
+    color:var(--muted);
+    cursor:pointer;
+    font-size:12.5px;
+    letter-spacing:.05em;
+    text-align:center;
+}
+.add-card:hover{color:var(--teal); border-color:var(--teal);}
+
+/* add-board modal */
+#modalOverlay{
+    display:none;
+    position:fixed; inset:0; background:rgba(0,0,0,.6);
+    align-items:center; justify-content:center; z-index:999; padding:20px;
+}
+#modal{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:22px;
+    width:100%;
+    max-width:340px;
+}
+#modal h3{margin:0 0 16px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+#modal label{display:block; font-size:11px; color:var(--muted); margin:12px 0 6px;}
+#modal input{
+    width:100%;
+    background:#0d1114;
+    border:1px solid var(--border);
+    border-radius:8px;
+    color:var(--text);
+    font-size:13px;
+    padding:9px 10px;
+}
+#modal input:focus{outline:none; border-color:var(--teal);}
+.modal-actions{display:flex; gap:8px; margin-top:20px;}
+.modal-actions button{
+    flex:1;
+    padding:10px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:transparent;
+    color:var(--muted);
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+}
+.modal-actions .primary{background:var(--teal); color:#04201c; border-color:var(--teal);}
+.icon-picker{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;}
+.icon-picker span{
+    width:32px; height:32px; border-radius:8px; background:#171c21;
+    border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    font-size:16px; cursor:pointer;
+}
+.icon-picker span.selected{border-color:var(--teal);}
+
+footer{
+    text-align:center;
+    margin-top:30px;
+    font-size:10px;
+    letter-spacing:.1em;
+    color:#3E4750;
+}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+    <header>
+        <div class="brand-mark">🛡️</div>
+        <h1>Smart Patrol Network</h1>
+        <p>Wired nodes connect automatically &middot; tap a status pill to bring the rest online</p>
+    </header>
+
+    <div class="grid" id="grid"></div>
+
+    <footer>SMART PATROL NETWORK &middot; BOARD SELECTOR &middot; MANUAL MODE</footer>
+
+</div>
+
+<div id="modalOverlay">
+  <div id="modal">
+    <h3>Add Board</h3>
+    <label>Name</label>
+    <input type="text" id="newName" placeholder="e.g. Gate Sensor">
+    <label>Icon</label>
+    <div class="icon-picker" id="iconPicker"></div>
+    <div class="modal-actions">
+      <button id="cancelAdd">Cancel</button>
+      <button class="primary" id="confirmAdd">Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const ICONS = ['📷','🚗','📋','🌍','🎖️','📡','🔒','🔔','🌡️','🚪','💡','🖥️'];
+
+  let boards = [
+    {name:'Home Camera', icon:'📷', mac:'30:76:F5:EE:42:D0', online:true, ip:'camera.html', local:true},
+    {name:'Car Camera', icon:'🚗', mac:'E0:8C:FE:30:AC:08', online:true, ip:'car_camera.html', local:true},
+    {name:'Attendance Checking', icon:'📋', mac:'30:76:F5:93:FE:DC', online:true, ip:'attendance.html', local:true},
+    {name:'Environment Safety', icon:'🌍', mac:'20:9B:A9:61:D4:6C', online:true, ip:'garrison.html', local:true},
+    {name:'Soldier Status', icon:'🎖️', mac:'D8:BF:C0:11:66:45', online:true, ip:'soldier_status.html', local:true},
+    {name:'Radar System', icon:'📡', mac:'10:52:1C:E9:5D:40', online:true, ip:'radar.html', local:true},
+  ];
+  let editingIndex = null; // which card is in "enter address" mode
+  let pickedIcon = ICONS[0];
+
+  const grid = document.getElementById('grid');
+  const modalOverlay = document.getElementById('modalOverlay');
+  const iconPicker = document.getElementById('iconPicker');
+  const newName = document.getElementById('newName');
+
+  ICONS.forEach((ic, i) => {
+    const el = document.createElement('span');
+    el.textContent = ic;
+    if(i===0) el.classList.add('selected');
+    el.onclick = () => {
+      iconPicker.querySelectorAll('span').forEach(s=>s.classList.remove('selected'));
+      el.classList.add('selected');
+      pickedIcon = ic;
+    };
+    iconPicker.appendChild(el);
+  });
+
+  function normalizeUrl(v){
+    v = v.trim();
+    if(!v) return '';
+    if(!/^https?:\/\//i.test(v)) v = 'http://' + v;
+    return v;
+  }
+
+  function render(){
+    grid.innerHTML = '';
+
+    boards.forEach((b, idx) => {
+      const linkable = b.online && b.ip;
+      const card = document.createElement(linkable ? 'a' : 'div');
+      card.className = 'card ' + (b.online ? '' : 'offline');
+      if(linkable){ card.href = b.ip; card.target = '_blank'; card.classList.add('linkable'); }
+
+      if(!b.local){
+        const remove = document.createElement('div');
+        remove.className = 'card-remove';
+        remove.textContent = '✕';
+        remove.onclick = (e) => { e.preventDefault(); e.stopPropagation(); boards.splice(idx,1); render(); };
+        card.appendChild(remove);
+      }
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      top.innerHTML = `<div class="card-icon">${b.icon}</div>`;
+
+      const pill = document.createElement('div');
+      pill.className = 'status-pill';
+      pill.innerHTML = `<span class="dot ${b.online?'on':''}"></span>${b.online?'Online':'Offline'}`;
+      if(b.local){
+        pill.style.cursor = 'default';
+      } else {
+        pill.onclick = (e) => {
+          e.preventDefault(); e.stopPropagation();
+          b.online = !b.online;
+          if(!b.online) editingIndex = null;
+          render();
+        };
+      }
+      top.appendChild(pill);
+      card.appendChild(top);
+
+      const info = document.createElement('div');
+      const subLabel = b.local ? 'wired &middot; local page' : (linkable ? b.ip : b.mac);
+      info.innerHTML = `<div class="card-name">${b.name}</div><div class="card-mac mono">${subLabel}</div>`;
+      card.appendChild(info);
+
+      if(!b.local && b.online && !b.ip && editingIndex === idx){
+        const row = document.createElement('div');
+        row.className = 'addr-row';
+        row.onclick = (e)=>{e.preventDefault(); e.stopPropagation();};
+        const input = document.createElement('input');
+        input.placeholder = '192.168.4.x or hostname';
+        input.className='mono';
+        const save = document.createElement('button');
+        save.textContent = 'Save';
+        save.onclick = (e) => {
+          e.preventDefault(); e.stopPropagation();
+          b.ip = normalizeUrl(input.value);
+          editingIndex = null;
+          render();
+        };
+        input.onkeydown = (e) => { if(e.key==='Enter') save.onclick(e); };
+        row.appendChild(input); row.appendChild(save);
+        card.appendChild(row);
+        setTimeout(()=>input.focus(), 0);
+      } else {
+        const cta = document.createElement('div');
+        cta.className = 'card-cta';
+        if(linkable){ cta.innerHTML = 'Open &rarr;'; }
+        else if(b.online){
+          cta.textContent = 'Add address';
+          cta.style.cursor='pointer';
+          cta.onclick = (e) => { e.preventDefault(); e.stopPropagation(); editingIndex = idx; render(); };
+        } else {
+          cta.textContent = 'Tap status to bring online';
+        }
+        card.appendChild(cta);
+      }
+
+      grid.appendChild(card);
+    });
+
+    const addCard = document.createElement('div');
+    addCard.className = 'add-card';
+    addCard.textContent = '+ ADD BOARD';
+    addCard.onclick = () => { newName.value=''; pickedIcon=ICONS[0]; iconPicker.querySelectorAll('span').forEach((s,i)=>s.classList.toggle('selected', i===0)); modalOverlay.style.display='flex'; setTimeout(()=>newName.focus(),0); };
+    grid.appendChild(addCard);
+  }
+
+  document.getElementById('cancelAdd').onclick = () => modalOverlay.style.display='none';
+  modalOverlay.onclick = (e) => { if(e.target.id==='modalOverlay') modalOverlay.style.display='none'; };
+  document.getElementById('confirmAdd').onclick = () => {
+    const name = newName.value.trim();
+    if(!name) { newName.focus(); return; }
+    boards.push({name, icon:pickedIcon, mac:'—', online:false, ip:''});
+    modalOverlay.style.display='none';
+    render();
+  };
+  newName.onkeydown = (e) => { if(e.key==='Enter') document.getElementById('confirmAdd').click(); };
+
+  render();
+})();
+</script>
+</body>
+</html>
